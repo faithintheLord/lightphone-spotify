@@ -64,30 +64,11 @@ function renderQr(json) {
   document.getElementById("scan-hint").hidden = false;
 }
 
-async function exchangeCode(code, verifier, clientId) {
-  const body = new URLSearchParams({
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirectUri(),
-    client_id: clientId,
-    code_verifier: verifier,
-  });
-  const res = await fetch("https://accounts.spotify.com/api/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error_description || json.error || "Token exchange failed");
-  return json;
-}
-
 function loadClientId() {
-  const params = new URLSearchParams(location.search);
-  const fromUrl = params.get("client_id");
+  // Do not accept client_id from the URL query — that eases phishing via crafted links.
   const field = document.getElementById("client_id");
   const stored = localStorage.getItem(STORAGE_CLIENT);
-  field.value = (fromUrl || stored || "").trim();
+  field.value = (stored || "").trim();
 }
 
 function saveClientId(id) {
@@ -137,16 +118,22 @@ async function handleReturn() {
     setStatus("Session expired. Connect again.");
     return;
   }
+  const code = params.get("code");
+  if (!code) {
+    setStatus("Missing authorization code.");
+    return;
+  }
   try {
-    const token = await exchangeCode(params.get("code"), verifier, clientId);
-    const refresh = token.refresh_token;
-    if (!refresh) {
-      setStatus("No refresh token returned. Re-authorize with required scopes.");
-      return;
-    }
-    const payload = JSON.stringify({ v: 1, client_id: clientId, refresh_token: refresh });
+    // QR carries a short-lived, single-use auth code — never the refresh token.
+    const payload = JSON.stringify({
+      v: 2,
+      client_id: clientId,
+      code,
+      code_verifier: verifier,
+      redirect_uri: redirectUri(),
+    });
     renderQr(payload);
-    setStatus("Scan the QR code with Remote on your phone.");
+    setStatus("Scan the QR code with Remote on your phone. The code expires quickly and works once.");
     history.replaceState({}, "", redirectUri());
   } catch (err) {
     setStatus(err.message || String(err));

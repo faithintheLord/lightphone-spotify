@@ -24,6 +24,7 @@ internal class PairingKeystore(
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
+            .setUnlockedDeviceRequired(true)
             .build()
 
         keyGenerator.init(spec)
@@ -38,7 +39,8 @@ internal class PairingKeystore(
     }
 
     companion object {
-        const val KEY_ALIAS = "spotify_pairing_key"
+        // Bumped so existing installs regenerate with unlocked-device binding.
+        const val KEY_ALIAS = "spotify_pairing_key_v2"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     }
 }

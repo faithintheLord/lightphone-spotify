@@ -67,6 +67,9 @@ class AccountViewModel(private val lightContext: SealedLightContext) : LightView
 
     fun disconnect() {
         viewModelScope.launch(Dispatchers.IO) {
+            // Spotify has no token-revoke API; clear local credentials and access cache.
+            // User must revoke the app at https://www.spotify.com/account/apps/ for server-side revoke.
+            app.auth.clearSession()
             app.pairingStore.clear()
             withContext(Dispatchers.Main) { _state.update { it.copy(disconnected = true) } }
         }
@@ -104,7 +107,7 @@ class AccountScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, Acc
                             LightText(state.profile!!.displayName, variant = LightTextVariant.Heading)
                             LightText("User ID: ${state.profile!!.id}", variant = LightTextVariant.Detail)
                             LightText(
-                                "To revoke access, disconnect here or remove this app in your Spotify account settings.",
+                                "DISCONNECT clears credentials on this phone. Spotify has no revoke API; also remove this app at spotify.com/account/apps to invalidate the grant.",
                                 variant = LightTextVariant.Copy,
                                 modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
                             )

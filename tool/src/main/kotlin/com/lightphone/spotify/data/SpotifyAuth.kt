@@ -31,6 +31,43 @@ class SpotifyAuth(
         return pairingStore.pairing.first() ?: throw SpotifyError.NotPaired
     }
 
+    fun clearSession() {
+        cachedAccessToken = null
+        expiresAtMs = 0L
+    }
+
+    suspend fun exchangeAuthorizationCode(payload: PairingAuthCode): Pairing {
+        val response = client.post("https://accounts.spotify.com/api/token") {
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("grant_type", "authorization_code")
+                        append("code", payload.code)
+                        append("redirect_uri", payload.redirectUri)
+                        append("client_id", payload.clientId.value)
+                        append("code_verifier", payload.codeVerifier)
+                    },
+                ),
+            )
+        }
+        when (response.status) {
+            HttpStatusCode.OK -> {
+                val body: TokenResponse = response.body()
+                val refresh = body.refreshToken
+                    ?: throw SpotifyError.Unexpected(response.status.value, "No refresh_token in token response")
+                val pairing = Pairing(payload.clientId, RefreshToken(refresh))
+                pairingStore.save(pairing)
+                cachedAccessToken = body.accessToken
+                expiresAtMs = System.currentTimeMillis() + (body.expiresIn * 1000L)
+                return pairing
+            }
+            else -> {
+                val raw = runCatching { response.body<String>() }.getOrDefault("")
+                throw SpotifyError.Unexpected(response.status.value, raw.ifBlank { null })
+            }
+        }
+    }
+
     suspend fun getAccessToken(forceRefresh: Boolean = false): String {
         if (!forceRefresh) {
             val token = cachedAccessToken
@@ -76,7 +113,7 @@ class SpotifyAuth(
                 val raw = runCatching { response.body<String>() }.getOrDefault("")
                 if (raw.contains("invalid_grant")) {
                     pairingStore.clear()
-                    cachedAccessToken = null
+                    clearSession()
                     throw SpotifyError.NotPaired
                 }
                 throw SpotifyError.Unexpected(response.status.value, raw)

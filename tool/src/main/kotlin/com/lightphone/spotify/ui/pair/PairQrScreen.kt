@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.lightphone.spotify.RemoteApp
 import com.lightphone.spotify.data.parsePairingPayload
+import com.lightphone.spotify.model.SpotifyError
+import com.lightphone.spotify.ui.spotifyErrorMessage
 import com.thelightphone.sdk.LightQrCodeScanner
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
@@ -38,18 +40,35 @@ class PairQrScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Unit
             )
         }
         error?.let { message ->
-            LightFullscreenModal(message = message, onClose = { error = null })
+            LightFullscreenModal(
+                message = message,
+                onClose = {
+                    error = null
+                    pending = null
+                },
+            )
         }
 
         LaunchedEffect(pending) {
             val raw = pending ?: return@LaunchedEffect
-            val result = parsePairingPayload(raw)
-            result.fold(
-                onSuccess = { pairing ->
-                    withContext(Dispatchers.IO) { app.pairingStore.save(pairing) }
-                    goBack()
+            val parsed = parsePairingPayload(raw)
+            parsed.fold(
+                onSuccess = { authCode ->
+                    try {
+                        withContext(Dispatchers.IO) { app.auth.exchangeAuthorizationCode(authCode) }
+                        goBack()
+                    } catch (e: SpotifyError) {
+                        error = spotifyErrorMessage(e)
+                        pending = null
+                    } catch (_: Exception) {
+                        error = spotifyErrorMessage(SpotifyError.Network)
+                        pending = null
+                    }
                 },
-                onFailure = { error = it.message ?: "Invalid QR code" },
+                onFailure = {
+                    error = it.message ?: "Invalid QR code"
+                    pending = null
+                },
             )
         }
     }

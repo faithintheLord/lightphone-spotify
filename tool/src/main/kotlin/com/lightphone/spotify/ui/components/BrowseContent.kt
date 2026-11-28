@@ -72,8 +72,11 @@ fun BrowsePageContent(
                         .padding(start = 1f.gridUnitsAsDp()),
                     uniformItemHeightGridUnits = ROW_HEIGHT,
                 ) {
-                    items(rows, key = { it.key }) { item ->
-                        when (item) {
+                    items(
+                        rows.size,
+                        key = { index -> "${index}:${rows[index].key}" },
+                    ) { index ->
+                        when (val item = rows[index]) {
                             is SectionHeader -> LightText(
                                 text = item.heading + (item.note?.let { "\n$it" } ?: ""),
                                 variant = LightTextVariant.Heading,

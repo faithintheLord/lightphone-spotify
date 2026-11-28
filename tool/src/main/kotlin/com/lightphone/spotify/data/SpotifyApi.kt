@@ -31,6 +31,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -113,8 +114,15 @@ class SpotifyApi(
     suspend fun transfer(deviceId: String, play: Boolean = true) =
         putBody("/v1/me/player", spotifyJson.encodeToString(TransferBody(listOf(deviceId), play)))
 
-    suspend fun saveToLibrary(uri: SpotifyUri) =
-        putBody("/v1/me/library", spotifyJson.encodeToString(LibraryBody(listOf(uri.value))))
+    suspend fun saveToLibrary(uri: SpotifyUri) {
+        val response = raw { token ->
+            client.put("$API/v1/me/library") {
+                bearer(token)
+                parameter("uris", uri.value)
+            }
+        }
+        ensureOk(response)
+    }
 
     suspend fun removeFromLibrary(uri: SpotifyUri) {
         val response = raw { token ->
@@ -141,19 +149,27 @@ class SpotifyApi(
 
     private suspend fun playlistPage(uri: SpotifyUri, title: String): BrowsePage {
         val id = uri.value.removePrefix("spotify:playlist:")
-        val dto = spotifyJson.decodeFromString<PlaylistDto>(getText("/v1/playlists/$id/items", "limit" to "50"))
-        val rows = dto.items?.items.orEmpty().mapNotNull { row ->
-            val item = row.item ?: return@mapNotNull null
+        val meta = spotifyJson.decodeFromString<PlaylistMetaDto>(getText("/v1/playlists/$id"))
+        val paging = spotifyJson.decodeFromString<PagingDto<PlaylistItemDto>>(
+            getText("/v1/playlists/$id/items", "limit" to "50"),
+        )
+        val rows = paging.items.mapNotNull { row ->
+            val item = row.content() ?: return@mapNotNull null
             val trackUri = item.uri ?: return@mapNotNull null
             val name = item.name ?: return@mapNotNull null
             BrowseRow.TrackRow(
-                Track(SpotifyUri(trackUri), name, artistNames = "", albumName = "", albumUri = null),
+                Track(
+                    uri = SpotifyUri(trackUri),
+                    name = name,
+                    artistNames = item.artists.orEmpty().joinToString { it.name },
+                    albumName = item.album?.name.orEmpty(),
+                    albumUri = item.album?.uri?.let { SpotifyUri(it) },
+                ),
             )
         }
-        val total = dto.items?.total
         return BrowsePage(
-            title = title.ifBlank { dto.name },
-            subtitle = dto.owner?.name,
+            title = title.ifBlank { meta.name },
+            subtitle = meta.owner?.name,
             playContextUri = uri,
             sections = listOf(
                 BrowseSection(
@@ -162,7 +178,7 @@ class SpotifyApi(
                     note = if (rows.isEmpty()) "Tracks load for playlists you own or collaborate on." else null,
                 ),
             ),
-            truncatedNote = total?.let { if (it > rows.size) "Showing ${rows.size} of $it" else null },
+            truncatedNote = paging.total?.let { if (it > rows.size) "Showing ${rows.size} of $it" else null },
         )
     }
 
@@ -295,6 +311,8 @@ class SpotifyApi(
                 response = block(token)
             }
             response
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: SpotifyError) {
             throw e
         } catch (_: Exception) {
@@ -315,15 +333,24 @@ class SpotifyApi(
         val body = runCatching { response.bodyAsText() }.getOrNull()
         val dto = body?.let { runCatching { spotifyJson.decodeFromString<SpotifyErrorBodyDto>(it) }.getOrNull() }
         val message = dto?.error?.message.orEmpty()
-        if (response.status == HttpStatusCode.TooManyRequests && dto?.error?.reason == "QUOTA_EXCEEDED") {
+        val reason = dto?.error?.reason.orEmpty()
+        if (response.status == HttpStatusCode.TooManyRequests && reason == "QUOTA_EXCEEDED") {
             return SpotifyError.QuotaExceeded
         }
         if (response.status == HttpStatusCode.TooManyRequests) {
             val retry = response.headers[HttpHeaders.RetryAfter]?.toIntOrNull()
             return SpotifyError.RateLimited(retry)
         }
-        if (message.contains("NO_ACTIVE_DEVICE", ignoreCase = true)) return SpotifyError.NoActiveDevice
-        if (message.contains("PREMIUM_REQUIRED", ignoreCase = true)) return SpotifyError.PremiumRequired
+        if (reason.equals("NO_ACTIVE_DEVICE", ignoreCase = true) ||
+            message.contains("NO_ACTIVE_DEVICE", ignoreCase = true)
+        ) {
+            return SpotifyError.NoActiveDevice
+        }
+        if (reason.equals("PREMIUM_REQUIRED", ignoreCase = true) ||
+            message.contains("PREMIUM_REQUIRED", ignoreCase = true)
+        ) {
+            return SpotifyError.PremiumRequired
+        }
         return SpotifyError.Unexpected(response.status.value, body)
     }
 
@@ -356,7 +383,6 @@ private data class TransferBody(
     val play: Boolean,
 )
 
-@Serializable private data class LibraryBody(val uris: List<String>)
 @Serializable private data class TrackWrapperDto(val track: TrackDto)
 @Serializable private data class AlbumWrapperDto(val album: SimplifiedAlbumDto)
 @Serializable private data class FollowingResponseDto(val artists: PagingDto<SimplifiedArtistDto>)

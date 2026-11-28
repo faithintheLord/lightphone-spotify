@@ -36,7 +36,7 @@ data class TrackDto(
 )
 
 @Serializable
-data class AlbumRefDto(val uri: String, val name: String)
+data class AlbumRefDto(val uri: String? = null, val name: String = "")
 
 @Serializable
 data class NamedDto(val uri: String? = null, val name: String)
@@ -72,18 +72,28 @@ data class SimplifiedPlaylistDto(
 data class ItemCountDto(val total: Int? = null)
 
 @Serializable
-data class PlaylistDto(
+data class PlaylistMetaDto(
     val uri: String,
     val name: String,
     val owner: NamedDto? = null,
-    val items: PagingDto<PlaylistItemDto>? = null,
 )
 
 @Serializable
-data class PlaylistItemDto(val item: TrackOrEpisodeDto? = null)
+data class PlaylistItemDto(
+    val item: TrackOrEpisodeDto? = null,
+    /** Pre–Feb 2026 field name; kept so older fixture payloads still decode. */
+    val track: TrackOrEpisodeDto? = null,
+) {
+    fun content(): TrackOrEpisodeDto? = item ?: track
+}
 
 @Serializable
-data class TrackOrEpisodeDto(val uri: String? = null, val name: String? = null)
+data class TrackOrEpisodeDto(
+    val uri: String? = null,
+    val name: String? = null,
+    val artists: List<NamedDto>? = null,
+    val album: AlbumRefDto? = null,
+)
 
 @Serializable
 data class UserDto(val id: String, @SerialName("display_name") val displayName: String? = null)

@@ -80,18 +80,25 @@ class QueueScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, Queue
                 when {
                     state.isLoading -> LightText("Loading…", variant = LightTextVariant.Copy, modifier = Modifier.padding(1f.gridUnitsAsDp()))
                     state.error != null -> LightText(state.error!!, variant = LightTextVariant.Copy, modifier = Modifier.padding(1f.gridUnitsAsDp()))
-                    else -> LightLazyScrollView(
-                        modifier = Modifier.fillMaxSize().padding(start = 1f.gridUnitsAsDp()),
-                        uniformItemHeightGridUnits = 3f,
-                    ) {
-                        items(state.queue?.upcoming.orEmpty(), key = { it.uri.value }) { track ->
-                            LightText(
-                                text = "${track.name}\n${track.artistNames}",
-                                variant = LightTextVariant.Detail,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 0.5f.gridUnitsAsDp()),
-                            )
+                    else -> {
+                        val upcoming = state.queue?.upcoming.orEmpty()
+                        LightLazyScrollView(
+                            modifier = Modifier.fillMaxSize().padding(start = 1f.gridUnitsAsDp()),
+                            uniformItemHeightGridUnits = 3f,
+                        ) {
+                            items(
+                                upcoming.size,
+                                key = { index -> "$index:${upcoming[index].uri.value}" },
+                            ) { index ->
+                                val track = upcoming[index]
+                                LightText(
+                                    text = "${track.name}\n${track.artistNames}",
+                                    variant = LightTextVariant.Detail,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 0.5f.gridUnitsAsDp()),
+                                )
+                            }
                         }
                     }
                 }

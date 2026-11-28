@@ -11,7 +11,9 @@ fun playRequestForRow(
     collectionContext: SpotifyUri?,
 ): PlayRequest? = when (row) {
     is BrowseRow.TrackRow -> {
-        row.track.albumUri?.let { album ->
+        collectionContext?.let { ctx ->
+            PlayRequest.Context(ctx, row.track.uri)
+        } ?: row.track.albumUri?.let { album ->
             PlayRequest.Context(album, row.track.uri)
         } ?: listUris?.let { uris ->
             PlayRequest.Tracks(uris, row.track.uri)

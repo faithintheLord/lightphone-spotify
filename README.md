@@ -9,9 +9,11 @@ Independent community project. Not affiliated with Spotify or Light.
 1. Create a Spotify app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard).
 2. Add redirect URI `https://faithinthelord.github.io/lightphone-spotify/pair/` (or your fork’s GitHub Pages URL for `docs/pair/`).
 3. Add your Spotify account under User Management (development mode: owner needs Premium, up to five users).
-4. Open the pairing page, enter your Client ID, sign in, and scan the QR code from **Remote** on the phone.
+4. Open the pairing page, enter your Client ID, sign in, and scan the QR code from **Remote** on the phone. The QR carries a short-lived authorization code (not a refresh token); the phone exchanges it once.
 
 Local pairing page: `docs/pair/index.html` (serve over `http://127.0.0.1:<port>/pair/` for Spotify loopback rules).
+
+To fully revoke access after DISCONNECT on the phone, also remove the app at [spotify.com/account/apps](https://www.spotify.com/account/apps/) (Spotify has no token-revoke API).
 
 ## Build
 
