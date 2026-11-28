@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pair Remote for Light Phone</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+    label, input, button { display: block; width: 100%; margin: 0.5rem 0; font-size: 1rem; }
+    #qr { margin-top: 1.5rem; text-align: center; }
+    #status { margin-top: 1rem; white-space: pre-wrap; }
+    code { font-size: 0.9rem; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>Pair Spotify</h1>
+  <p>For Light Phone <strong>Remote</strong>. Text only on the phone; sign in here on your computer.</p>
+  <p>Redirect URI for your Spotify app (add in the dashboard):<br /><code id="redirect"></code>
+    <button type="button" id="copy-redirect">Copy redirect URI</button></p>
+  <label>Spotify Client ID (32 hex)
+    <input id="client_id" autocomplete="off" spellcheck="false" />
+  </label>
+  <p>Create an app at <a href="https://developer.spotify.com/dashboard">developer.spotify.com/dashboard</a>, add the redirect URI above, add your account under User Management. App owner needs Premium.</p>
+  <button type="button" id="connect">Connect with Spotify</button>
+  <p id="status"></p>
+  <div id="qr"></div>
+  <p id="scan-hint" hidden>On your Light Phone, open Remote and tap SCAN.</p>
+  <script src="qrcode.js"></script>
+  <script src="pair.js"></script>
+</body>
+</html>

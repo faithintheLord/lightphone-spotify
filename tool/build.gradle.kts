@@ -58,4 +58,5 @@ kotlin {
 dependencies {
     implementation(project(":sdk:client"))
     testImplementation(libs.kotlin.test)
+    testImplementation("io.ktor:ktor-client-mock:3.4.2")
 }
